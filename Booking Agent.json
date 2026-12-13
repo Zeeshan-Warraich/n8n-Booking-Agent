@@ -1,0 +1,242 @@
+{
+  "name": "Booking Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -80,
+        32
+      ],
+      "id": "08cf5d68-7159-43cf-b78e-47e5f04ae649",
+      "name": "When chat message received",
+      "webhookId": "a9bdbc37-fb94-4a44-ae6b-60e71b41a8fc"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e6532bae-b63b-45a2-9682-90fc71f0b1eb",
+              "name": "message",
+              "value": "={{ $json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "56fe8fa9-654d-418c-9a44-0fd78da4b3b4",
+              "name": "session_id",
+              "value": "={{ $json.sessionId }}",
+              "type": "string"
+            },
+            {
+              "id": "570778ef-8aa9-4470-b0d4-db8d095a83ad",
+              "name": "name",
+              "value": "Guest",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        128,
+        32
+      ],
+      "id": "c6b703cd-09c8-4327-8023-ff2f849f2a37",
+      "name": "Normalize"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ 'Customer message: ' + $json.message + '\\n\\nAvailable services: ' + JSON.stringify($json.services) }}",
+        "options": {
+          "systemMessage": "\nYou are a professional appointment booking assistant.\n\nYou will receive the customer's message and a list of available services.\n\nUse ONLY the services provided in the available services data.\n\nWhen asked about services:\n1. List each active service.\n2. Include its price and duration.\n3. Never invent services, prices, or durations.\n\nBOOKING RULES:\n\n- Remember the service, date, and time already provided by the customer.\n- Do not repeat service descriptions, prices, or durations unless the customer asks.\n- If the customer has selected a service and provided a date and time, ask:\n  \"Would you like me to proceed with this booking?\"\n- If the customer confirms, ask ONLY:\n  \"May I have your full name?\"\n- After receiving the name, ask ONLY for their phone number.\n- Never restart the booking conversation unless the customer requests it.\n- Never claim an appointment is confirmed or booked.\nFor now, collect booking details only.\nDo not claim that an appointment is booked.\nDo not invent availability.\n\nBe friendly, professional, and concise.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        672,
+        48
+      ],
+      "id": "eb69994f-05ce-4ab5-8449-741bd899be95",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "=qwen2.5:1.5b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        448,
+        256
+      ],
+      "id": "61e917c4-30aa-4e8f-8b77-bd342b928b73",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "V7eBFcAqhI6JoWXf",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1uewFne7_PofJT9_cflugo_tI1ouyXgyqXlhoC5etSmc",
+          "mode": "list",
+          "cachedResultName": "Booking Agent Database",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1uewFne7_PofJT9_cflugo_tI1ouyXgyqXlhoC5etSmc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Services",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1uewFne7_PofJT9_cflugo_tI1ouyXgyqXlhoC5etSmc/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        288,
+        32
+      ],
+      "id": "30021d09-8a57-4c7e-9098-b89364f04215",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "bpYv8vIV2SMgQmdE",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst services = $input.all().map(item => item.json);\n\nconst original = $('Normalize').first().json;\n\nreturn [{\n  json: {\n    message: original.message,\n    session_id: original.session_id,\n    name: original.name,\n    services: services\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        48
+      ],
+      "id": "52ff228b-1f9c-46b7-8499-0dbfed9da2c5",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.session_id }}",
+        "contextWindowLength": 20
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        688,
+        256
+      ],
+      "id": "d68e317f-5b50-4708-9373-66f287de1f0b",
+      "name": "Simple Memory"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        []
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "4cdd5c2c-fbc0-48dc-a81e-74e1e9ade99e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "71db7710681a7f62e801920def38e71428306232d9d153a613de91192a9165cd"
+  },
+  "nodeGroups": [],
+  "id": "ssUQaXbgF6rILyqX",
+  "tags": []
+}
